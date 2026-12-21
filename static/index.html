@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SP 用电量</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>SP 用电量</h1>
+  <div id="who" hidden><span id="account"></span> <button id="logout" class="link">退出登录</button></div>
+</header>
+
+<main>
+  <section id="login" class="card" hidden>
+    <h2>登录 SP Services</h2>
+    <form id="login-form">
+      <label>邮箱 <input name="email" type="email" autocomplete="username" required></label>
+      <label>密码 <input name="password" type="password" autocomplete="current-password" required></label>
+      <label>电力账户号（选填，账单上的纯数字）<input name="account_no" inputmode="numeric" pattern="[0-9]*"></label>
+      <button type="submit">登录</button>
+    </form>
+    <p class="hint">密码只用来登录一次，不会保存。登录凭证只存在本机 data 文件夹里。</p>
+  </section>
+
+  <section id="otp" class="card" hidden>
+    <h2>短信验证</h2>
+    <p>SP 已给你登记的手机发了验证码。</p>
+    <form id="otp-form">
+      <label>验证码 <input name="code" inputmode="numeric" autocomplete="one-time-code" required></label>
+      <button type="submit">验证</button>
+      <button type="button" id="otp-cancel" class="link">重新登录</button>
+    </form>
+  </section>
+
+  <section id="dash" hidden>
+    <div class="toolbar card">
+      <label>从 SP 拉取最近
+        <select id="fetch-days">
+          <option>3</option><option selected>7</option><option>14</option><option>30</option><option>60</option><option>90</option>
+        </select> 天</label>
+      <label class="check"><input type="checkbox" id="force"> 重新拉取已有的天</label>
+      <button id="fetch">拉取</button>
+      <button id="import" class="secondary" title="用 SP 自带的 CSV 导出补全更早的历史">导入 SP 完整历史</button>
+      <a id="export" class="button secondary" href="/api/export.csv">导出 CSV</a>
+      <span id="msg" class="msg" role="status"></span>
+    </div>
+
+    <div class="cards">
+      <div class="card stat"><div class="label">区间总用电</div><div class="value" id="s-total">–</div></div>
+      <div class="card stat"><div class="label">日均</div><div class="value" id="s-avg">–</div></div>
+      <div class="card stat"><div class="label">最高的一天</div><div class="value" id="s-max">–</div></div>
+      <div class="card stat"><div class="label">最新读数</div><div class="value small" id="s-last">–</div></div>
+    </div>
+
+    <section class="card">
+      <div class="row">
+        <h2>每日用电（kWh）</h2>
+        <label>显示
+          <select id="range">
+            <option value="7">最近 7 天</option><option value="14">最近 14 天</option>
+            <option value="30" selected>最近 30 天</option><option value="90">最近 90 天</option><option value="0">全部</option>
+          </select></label>
+      </div>
+      <div id="daily" class="chart"></div>
+      <p class="hint">点一根柱子看那天的半小时明细。SP 的读数一般晚 6 到 8 小时。</p>
+    </section>
+
+    <section class="card">
+      <div class="row">
+        <h2 id="day-title">半小时明细</h2>
+        <div><button id="prev" class="secondary">‹ 前一天</button> <button id="next" class="secondary">后一天 ›</button></div>
+      </div>
+      <div id="halfhour" class="chart"></div>
+    </section>
+
+    <section class="card" id="monthly-card" hidden>
+      <h2>每月用电（kWh）</h2>
+      <div id="monthly" class="chart"></div>
+    </section>
+  </section>
+</main>
+
+<footer>非官方工具，用的是 SP 没公开的接口，SP 一改可能就失效。参考了
+  <a href="https://github.com/s0ftice/ha-sp-services">ha-sp-services</a> 和
+  <a href="https://github.com/kianhean/sp_api">sp_api</a>（均为 MIT 许可）。</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>
