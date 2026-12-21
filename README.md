@@ -34,6 +34,7 @@ cd sp-usage-web
 sudo bash deploy/install.sh --public
 ```
 
+- 只有手机、没法用终端：把 `deploy/gcp-startup.sh` 的内容贴到实例的“修改 → 自动化 → 启动脚本”，改好里面的访问密码，保存后“重置”实例。每次开机都会自动安装或更新。
 - 脚本会让你设一个**网页访问密码**（不是 SP 密码），然后把服务装成开机自启的后台服务。
 - `--public` 会装 Caddy，自动申请 HTTPS 证书，网址是 `https://<外网IP用横杠连接>.sslip.io`。Google Cloud 上要在实例设置里勾选“允许 HTTP 流量”和“允许 HTTPS 流量”。有自己的域名的话：`DOMAIN=你的域名 sudo -E bash deploy/install.sh --public`。
 - 不想暴露到公网：不加 `--public`，装 [Tailscale](https://tailscale.com) 后运行 `sudo tailscale serve --bg 8765`，手机装 Tailscale app 后就能用 `https://<机器名>.<tailnet>.ts.net` 打开。

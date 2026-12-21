@@ -20,7 +20,13 @@ cp -r "$SRC/app.py" "$SRC/sp_client.py" "$SRC/static" "$DIR/"
 chown -R spweb:spweb "$DIR/data"
 chmod 700 "$DIR/data"
 
+if [ ! -s "$ENV_FILE" ] && [ -n "${SP_WEB_PASSWORD:-}" ]; then
+  # Non-interactive (e.g. a Google Cloud startup script)
+  [[ "$SP_WEB_PASSWORD" =~ ^[A-Za-z0-9._@#%+=!-]{8,}$ ]] || { echo "SP_WEB_PASSWORD 至少 8 位，只能用字母数字和 ._@#%+=!-"; exit 1; }
+  (umask 077; printf 'SP_WEB_PASSWORD=%s\n' "$SP_WEB_PASSWORD" > "$ENV_FILE")
+fi
 if [ ! -s "$ENV_FILE" ]; then
+  [ -r /dev/tty ] || { echo "没有终端可输入密码：请用 SP_WEB_PASSWORD=... 运行"; exit 1; }
   while :; do
     read -rsp "给网页设一个访问密码（至少 8 位，只用字母数字和 ._@#%+=!-）: " P1 </dev/tty; echo
     read -rsp "再输一次: " P2 </dev/tty; echo
@@ -65,6 +71,8 @@ if [ "$PUBLIC" = 1 ]; then
     HOST="${IP//./-}.sslip.io"
   fi
   apt-get install -y -qq caddy >/dev/null
+  logger -t sp-usage-web "https://$HOST" 2>/dev/null || true
+  mkdir -p /etc/caddy
   [ -f /etc/caddy/Caddyfile ] && cp /etc/caddy/Caddyfile "/etc/caddy/Caddyfile.bak-$(date +%Y%m%d%H%M%S)"
   printf '%s {\n\treverse_proxy 127.0.0.1:8765\n}\n' "$HOST" > /etc/caddy/Caddyfile
   systemctl enable caddy >/dev/null
