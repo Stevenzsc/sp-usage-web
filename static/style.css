@@ -21,6 +21,9 @@ form { display: grid; gap: 12px; }
 label { display: grid; gap: 4px; color: var(--muted); font-size: 14px; }
 .toolbar label, .row label { display: inline-flex; align-items: center; gap: 6px; }
 label.check { gap: 4px; }
+textarea { width: 100%; font: 12px/1.4 ui-monospace, Consolas, monospace; padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); }
+details { margin-top: 12px; } summary { cursor: pointer; color: var(--accent); font-size: 14px; }
+details form { margin-top: 10px; }
 input, select { font: inherit; padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); }
 button, .button { font: inherit; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; text-decoration: none; display: inline-block; }
 button.secondary, .button.secondary { background: transparent; color: var(--accent); }

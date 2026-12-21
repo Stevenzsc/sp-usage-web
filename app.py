@@ -300,6 +300,34 @@ def export_csv() -> str:
     return "\n".join(lines) + "\n"
 
 
+def export_session() -> dict:
+    if not client.tokens.get("refresh_token") or not config.get("account_no"):
+        raise SPAuthError("还没登录，没有可导出的凭证")
+    return {"sp_usage_web_session": 1, "tokens": client.tokens,
+            "account_no": config["account_no"], "accounts": config.get("accounts", [])}
+
+
+def do_session_import(body: dict) -> dict:
+    try:
+        data = json.loads(str(body.get("blob", "")))
+    except ValueError:
+        raise SPApiError("凭证格式不对，请完整复制导出的那一段")
+    if not isinstance(data, dict) or data.get("sp_usage_web_session") != 1:
+        raise SPApiError("这不是本工具导出的登录凭证")
+    tokens, account_no = data.get("tokens") or {}, str(data.get("account_no") or "")
+    if not isinstance(tokens, dict) or not tokens.get("refresh_token") or not account_no.isdigit():
+        raise SPApiError("凭证里缺少 refresh token 或账户号")
+    client.tokens = {k: tokens[k] for k in ("access_token", "refresh_token", "id_token", "scope") if k in tokens}
+    client.tokens.pop("access_token", None)  # force a refresh from here to prove it works
+    client.refresh()
+    client.hourly(account_no, now_sg().date())
+    accounts = data.get("accounts") if isinstance(data.get("accounts"), list) else []
+    config.update({"account_no": account_no, "accounts": accounts})
+    _write(CONFIG_FILE, config)
+    pending.clear()
+    return {"step": "done"}
+
+
 def status() -> dict:
     acc = config.get("account_no", "")
     return {
@@ -322,7 +350,9 @@ def logout() -> dict:
 
 
 ACTIONS = {"/api/login": do_login, "/api/otp": do_otp, "/api/fetch": do_fetch,
-           "/api/import": do_import, "/api/logout": lambda _b: logout()}
+           "/api/import": do_import, "/api/logout": lambda _b: logout(),
+           "/api/session-import": do_session_import,
+           "/api/session-export": lambda _b: export_session()}
 
 
 # ---- HTTP ------------------------------------------------------------------

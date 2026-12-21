@@ -40,7 +40,7 @@ sudo bash deploy/install.sh --public
 - 不想暴露到公网：不加 `--public`，装 [Tailscale](https://tailscale.com) 后运行 `sudo tailscale serve --bg 8765`，手机装 Tailscale app 后就能用 `https://<机器名>.<tailnet>.ts.net` 打开。
 - 更新：`git pull && sudo bash deploy/install.sh --public`。看日志：`journalctl -u sp-usage-web -f`。
 - 外网 IP 变了（实例停机再开），重新跑一次安装脚本就会换成新网址。
-- 服务器在海外时，SP 有可能拒绝或额外验证海外 IP 的登录。
+- 服务器在海外时，SP 会把登录当成可疑请求（`requires_verification`）。办法：在家里电脑上运行本工具并登录，点“导出登录凭证”，再到服务器网页的登录页展开“导入登录凭证”粘贴进去。之后服务器只用 refresh token 续期，不再需要密码登录。
 
 ## 隐私
 

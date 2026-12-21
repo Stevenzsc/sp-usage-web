@@ -84,6 +84,27 @@ class FlowTest(unittest.TestCase):
         self.assertEqual(app.store["monthly"], [{"period": "2026-11-01", "kwh": 120.0, "status": "Actual"}])
         self.assertIn(f"{old},00:00,0.1,api", app.export_csv())
 
+    def test_session_export_import(self):
+        app.do_login({"email": "a@b.c", "password": "pw"})
+        app.do_otp({"code": "123456"})
+        blob = json.dumps(app.export_session())
+        app.logout()
+        self.assertFalse(app.status()["logged_in"])
+        with self.assertRaises(sp_client.SPApiError):
+            app.do_session_import({"blob": "{}"})
+        self.assertEqual(app.do_session_import({"blob": blob}), {"step": "done"})
+        self.assertEqual(app.client.tokens["access_token"], "AT2")  # refreshed here
+        self.assertTrue(app.status()["logged_in"])
+
+    def test_verification_message(self):
+        orig = sp_client._http
+        sp_client._http = lambda *a, **k: (403, b'{"error":"requires_verification"}')
+        try:
+            with self.assertRaisesRegex(sp_client.SPAuthError, "导入登录凭证"):
+                app.do_login({"email": "a@b.c", "password": "pw"})
+        finally:
+            sp_client._http = orig
+
     def test_http_guards(self):
         server = app.ThreadingHTTPServer(("127.0.0.1", 0), app.Handler)
         port = server.server_address[1]

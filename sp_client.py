@@ -90,6 +90,9 @@ class SPClient:
         if status >= 400 and body.get("error") not in MFA_ERRORS:
             err = body.get("error") or "authentication_error"
             desc = body.get("error_description") or ""
+            if err == "requires_verification":
+                raise SPAuthError("SP 把这次登录当成可疑请求，要求人机验证（服务器在海外时常见）。"
+                                  "请在家里电脑上运行本工具登录，再用“导入登录凭证”把凭证搬过来。")
             raise SPAuthError(f"SP 登录失败（{err}）{desc}".strip())
         return body
 

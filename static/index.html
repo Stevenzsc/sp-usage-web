@@ -30,6 +30,14 @@
       <button type="submit">登录</button>
     </form>
     <p class="hint">密码只用来登录一次，不会保存。登录凭证只存在本机 data 文件夹里。</p>
+    <details>
+      <summary>在别的电脑上登录过？导入登录凭证</summary>
+      <form id="import-form">
+        <label>粘贴在那边“导出登录凭证”得到的内容 <textarea name="blob" rows="4" required></textarea></label>
+        <button type="submit">导入</button>
+      </form>
+      <p class="hint">服务器在海外时 SP 可能拦登录，可以先在家里电脑上运行本工具登录，再导出过来。</p>
+    </details>
   </section>
 
   <section id="otp" class="card" hidden>
@@ -52,6 +60,7 @@
       <button id="fetch">拉取</button>
       <button id="import" class="secondary" title="用 SP 自带的 CSV 导出补全更早的历史">导入 SP 完整历史</button>
       <a id="export" class="button secondary" href="/api/export.csv">导出 CSV</a>
+      <button id="session-export" class="secondary" title="把登录状态搬到另一台装了本工具的机器">导出登录凭证</button>
       <span id="msg" class="msg" role="status"></span>
     </div>
 
@@ -86,6 +95,11 @@
     <section class="card" id="monthly-card" hidden>
       <h2>每月用电（kWh）</h2>
       <div id="monthly" class="chart"></div>
+    </section>
+    <section class="card" id="session-card" hidden>
+      <h2>登录凭证</h2>
+      <p class="hint">把下面整段复制到另一台机器的“导入登录凭证”。它能代替你的 SP 登录，别发给别人。导入成功后，建议在这台机器上点“退出登录”。</p>
+      <textarea id="session-blob" rows="5" readonly></textarea>
     </section>
   </section>
 </main>

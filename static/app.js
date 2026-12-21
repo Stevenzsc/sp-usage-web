@@ -190,6 +190,21 @@ $("gate-form").addEventListener("submit", (ev) => {
     await refresh();
   });
 });
+$("import-form").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  busy(ev.submitter, async () => {
+    await api("/api/session-import", { blob: ev.target.blob.value });
+    ev.target.blob.value = "";
+    await afterLogin();
+  });
+});
+$("session-export").addEventListener("click", (ev) => busy(ev.target, async () => {
+  const r = await api("/api/session-export", {});
+  $("session-blob").value = JSON.stringify(r);
+  $("session-card").hidden = false;
+  $("session-blob").select();
+  try { await navigator.clipboard.writeText($("session-blob").value); msg("登录凭证已复制"); } catch { msg("请手动复制下面的登录凭证"); }
+}));
 $("login-form").addEventListener("submit", (ev) => {
   ev.preventDefault();
   const form = new FormData(ev.target);
@@ -213,7 +228,9 @@ async function afterLogin() {
 }
 $("otp-cancel").addEventListener("click", () => api("/api/logout", {}).then(refresh));
 $("logout").addEventListener("click", () => {
-  if (confirm("退出后要重新输入密码和验证码。已拉取的用电数据会保留。")) api("/api/logout", {}).then(refresh);
+  if (!confirm("退出后要重新输入密码和验证码。已拉取的用电数据会保留。")) return;
+  $("session-blob").value = ""; $("session-card").hidden = true;
+  api("/api/logout", {}).then(refresh);
 });
 $("fetch").addEventListener("click", (ev) => busy(ev.target, async () => {
   msg("正在从 SP 拉取，每天一个请求，请稍等…");
