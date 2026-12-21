@@ -11,9 +11,11 @@ readings live in ./data (ignored by git).
 from __future__ import annotations
 
 import argparse
+import hmac
 import json
 import mimetypes
 import os
+import secrets
 import threading
 import time
 import webbrowser
@@ -34,6 +36,12 @@ STORE_FILE = DATA / "readings.json"
 SGT = timezone(timedelta(hours=8))  # Singapore has no DST
 MAX_DAYS = 120
 LOCK = threading.Lock()
+
+# Server mode: when SP_WEB_PASSWORD is set, every API call needs a session
+# cookie obtained with that access password (for running on a remote server).
+APP_PASSWORD = os.environ.get("SP_WEB_PASSWORD", "")
+SESSIONS: set[str] = set()
+FAILS = {"count": 0, "until": 0.0}
 
 
 # ---- local files -----------------------------------------------------------
@@ -325,8 +333,34 @@ class Handler(BaseHTTPRequestHandler):
         print(f"{self.command} {urlparse(self.path).path} -> {args[1] if len(args) > 1 else ''}")
 
     def _host_ok(self) -> bool:
+        if APP_PASSWORD:  # behind a proxy the Host varies; the password guards access
+            return True
         port = self.server.server_address[1]
         return self.headers.get("Host") in {f"127.0.0.1:{port}", f"localhost:{port}"}
+
+    def _authed(self) -> bool:
+        if not APP_PASSWORD:
+            return True
+        for part in (self.headers.get("Cookie") or "").split(";"):
+            name, _, value = part.strip().partition("=")
+            if name == "spw" and value in SESSIONS:
+                return True
+        return False
+
+    def _app_login(self, body: dict):
+        if time.time() < FAILS["until"]:
+            return self._send(429, {"error": "错太多次了，请一分钟后再试"})
+        if not hmac.compare_digest(str(body.get("password", "")).encode(), APP_PASSWORD.encode()):
+            FAILS["count"] += 1
+            if FAILS["count"] >= 5:
+                FAILS.update(count=0, until=time.time() + 60)
+            return self._send(401, {"error": "访问密码不对", "need_app_password": True})
+        FAILS["count"] = 0
+        token = secrets.token_urlsafe(32)
+        SESSIONS.add(token)
+        secure = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
+        return self._send(200, {"ok": True}, extra={
+            "Set-Cookie": f"spw={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000{secure}"})
 
     def _send(self, code: int, body, ctype="application/json; charset=utf-8", extra=None):
         data = body if isinstance(body, bytes) else (
@@ -358,6 +392,8 @@ class Handler(BaseHTTPRequestHandler):
                     ctype += "; charset=utf-8"
                 return self._send(200, file.read_bytes(), ctype)
             return self._send(404, {"error": "not found"})
+        if path.startswith("/api/") and not self._authed():
+            return self._send(401, {"error": "需要访问密码", "need_app_password": True})
         if path == "/api/status":
             return self._send(200, status())
         if path == "/api/data":
@@ -387,7 +423,17 @@ class Handler(BaseHTTPRequestHandler):
         # answers, so other websites can't drive these endpoints.
         if not self._host_ok() or self.headers.get("X-SP-Web") != "1":
             return self._send(403, {"error": "forbidden"})
-        action = ACTIONS.get(urlparse(self.path).path)
+        path = urlparse(self.path).path
+        if path == "/api/app-login":
+            try:
+                length = min(int(self.headers.get("Content-Length") or 0), 10_000)
+                body = json.loads(self.rfile.read(length) or b"{}")
+            except ValueError:
+                body = {}
+            return self._app_login(body if isinstance(body, dict) else {})
+        if not self._authed():
+            return self._send(401, {"error": "需要访问密码", "need_app_password": True})
+        action = ACTIONS.get(path)
         if not action:
             return self._send(404, {"error": "not found"})
         try:
@@ -407,11 +453,16 @@ class Handler(BaseHTTPRequestHandler):
 def main() -> None:
     parser = argparse.ArgumentParser(description="SP 用电量网页版")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--host", default="127.0.0.1",
+                        help="listen address; anything but 127.0.0.1 needs SP_WEB_PASSWORD")
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
-    url = f"http://127.0.0.1:{args.port}/"
-    print(f"SP 用电量网页版已启动：{url}  （按 Ctrl+C 退出）")
+    if args.host not in ("127.0.0.1", "localhost", "::1") and len(APP_PASSWORD) < 8:
+        raise SystemExit("对外监听时必须设置环境变量 SP_WEB_PASSWORD（至少 8 位）")
+    server = ThreadingHTTPServer((args.host, args.port), Handler)
+    url = f"http://{args.host}:{args.port}/"
+    print(f"SP 用电量网页版已启动：{url}  （按 Ctrl+C 退出）"
+          + ("，已开启访问密码" if APP_PASSWORD else ""))
     if not args.no_browser:
         threading.Timer(0.8, webbrowser.open, [url]).start()
     try:

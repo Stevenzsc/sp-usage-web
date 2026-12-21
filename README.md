@@ -23,9 +23,28 @@
 
 换端口：`py app.py --port 9000`。按 Ctrl+C 退出。
 
+## 部署到云服务器（Debian / Ubuntu，比如 Google Cloud VM）
+
+在服务器的 SSH 窗口里：
+
+```bash
+sudo apt-get install -y git
+git clone https://github.com/Stevenzsc/sp-usage-web
+cd sp-usage-web
+sudo bash deploy/install.sh --public
+```
+
+- 脚本会让你设一个**网页访问密码**（不是 SP 密码），然后把服务装成开机自启的后台服务。
+- `--public` 会装 Caddy，自动申请 HTTPS 证书，网址是 `https://<外网IP用横杠连接>.sslip.io`。Google Cloud 上要在实例设置里勾选“允许 HTTP 流量”和“允许 HTTPS 流量”。有自己的域名的话：`DOMAIN=你的域名 sudo -E bash deploy/install.sh --public`。
+- 不想暴露到公网：不加 `--public`，装 [Tailscale](https://tailscale.com) 后运行 `sudo tailscale serve --bg 8765`，手机装 Tailscale app 后就能用 `https://<机器名>.<tailnet>.ts.net` 打开。
+- 更新：`git pull && sudo bash deploy/install.sh --public`。看日志：`journalctl -u sp-usage-web -f`。
+- 外网 IP 变了（实例停机再开），重新跑一次安装脚本就会换成新网址。
+- 服务器在海外时，SP 有可能拒绝或额外验证海外 IP 的登录。
+
 ## 隐私
 
-- 服务只监听 127.0.0.1，别的电脑访问不到；还检查了 Host 头和自定义请求头，挡住其他网页偷偷调用。
+- 默认只监听 127.0.0.1，别的电脑访问不到；还检查了 Host 头和自定义请求头，挡住其他网页偷偷调用。
+- 设了环境变量 `SP_WEB_PASSWORD` 后，所有接口都要先输访问密码（错 5 次锁 1 分钟）；不设密码就不允许对外监听。
 - 密码和验证码只在登录那一刻用，不写盘、不打日志。
 - SP 的登录凭证（token）和用电数据存在 `data/` 文件夹，已在 `.gitignore` 里。别把这个文件夹发给别人；“退出登录”会删掉凭证。
 

@@ -13,6 +13,7 @@ async function api(path, body) {
   if (!res.ok) {
     const err = new Error(json.error || `HTTP ${res.status}`);
     err.status = res.status;
+    err.gate = !!json.need_app_password;
     throw err;
   }
   return json;
@@ -25,7 +26,7 @@ function msg(text, bad = false) {
 }
 
 function show(view) {
-  for (const id of ["login", "otp", "dash"]) $(id).hidden = id !== view;
+  for (const id of ["gate", "login", "otp", "dash"]) $(id).hidden = id !== view;
   $("who").hidden = view !== "dash";
 }
 
@@ -33,11 +34,12 @@ async function busy(button, fn) {
   button.disabled = true;
   try { await fn(); }
   catch (e) {
+    if (e.gate && view() !== "gate") return show("gate");
     if (e.status === 401 && view() === "dash") { alert(e.message); return refresh(); }
     if (view() === "dash") msg(e.message, true); else alert(e.message);
   } finally { button.disabled = false; }
 }
-const view = () => ["login", "otp", "dash"].find((id) => !$(id).hidden);
+const view = () => ["gate", "login", "otp", "dash"].find((id) => !$(id).hidden);
 
 // ---- dates (Singapore time) ----
 const sgToday = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
@@ -171,7 +173,7 @@ function moveDay(n) {
 async function refresh() {
   try {
     data = await api("/api/data");
-  } catch (e) { alert(e.message); return; }
+  } catch (e) { if (e.gate) return show("gate"); alert(e.message); return; }
   if (data.logged_in) {
     $("account").textContent = `账户 ${data.account}`;
     show("dash");
@@ -180,6 +182,14 @@ async function refresh() {
 }
 
 // ---- events ----
+$("gate-form").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  busy(ev.submitter, async () => {
+    await api("/api/app-login", { password: ev.target.password.value });
+    ev.target.password.value = "";
+    await refresh();
+  });
+});
 $("login-form").addEventListener("submit", (ev) => {
   ev.preventDefault();
   const form = new FormData(ev.target);

@@ -108,6 +108,37 @@ class FlowTest(unittest.TestCase):
             server.shutdown()
             server.server_close()
 
+    def test_password_mode(self):
+        app.APP_PASSWORD = "secret123"
+        server = app.ThreadingHTTPServer(("127.0.0.1", 0), app.Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{server.server_address[1]}"
+
+        def call(path, data=None, headers=None):
+            req = urllib.request.Request(base + path, data=data, headers=headers or {})
+            try:
+                with urllib.request.urlopen(req) as res:
+                    return res.status, res.headers.get("Set-Cookie"), res.read()
+            except urllib.error.HTTPError as err:
+                return err.code, None, err.read()
+        try:
+            self.assertEqual(call("/")[0], 200)  # page itself is public
+            self.assertEqual(call("/api/data")[0], 401)
+            self.assertEqual(call("/api/export.csv")[0], 401)
+            h = {"X-SP-Web": "1", "Host": "my-vm.example"}
+            self.assertEqual(call("/api/app-login", b'{"password":"nope"}', h)[0], 401)
+            code, cookie, _ = call("/api/app-login", b'{"password":"secret123"}', h)
+            self.assertEqual(code, 200)
+            self.assertIn("HttpOnly", cookie)
+            jar = {"Cookie": cookie.split(";")[0], "Host": "my-vm.example"}
+            self.assertEqual(call("/api/data", headers=jar)[0], 200)
+            self.assertEqual(call("/api/logout", b"{}", {**jar, "X-SP-Web": "1"})[0], 200)
+            self.assertEqual(call("/api/logout", b"{}", {**jar, "X-SP-Web": "1", "Cookie": "spw=bad"})[0], 401)
+        finally:
+            app.APP_PASSWORD = ""
+            server.shutdown()
+            server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()
